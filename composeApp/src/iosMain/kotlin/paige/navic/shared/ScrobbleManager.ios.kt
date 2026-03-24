@@ -25,14 +25,13 @@ class IOSScrobbleManager(
 			}
 	}
 
-
-	private val scrobbleManager = ScrobbleManager(playerSource, scope)
+	private val scrobbleTracker = ScrobbleTracker(playerSource, scope)
 
 	fun onMediaChanged(mediaId: String?) {
-		scrobbleManager.onMediaChanged(mediaId)
+		scrobbleTracker.onMediaChanged(mediaId)
 	}
 
 	fun onIsPlayingChanged(isPlaying: Boolean) {
-		scrobbleManager.onPlayStateChanged(isPlaying)
+		scrobbleTracker.onPlayStateChanged(isPlaying)
 	}
 }

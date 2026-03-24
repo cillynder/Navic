@@ -1,34 +1,47 @@
 package paige.navic.shared
 
+import android.os.Looper
+import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.PlayerMessage
 import kotlinx.coroutines.CoroutineScope
+import paige.navic.data.models.settings.Settings
 
+@OptIn(UnstableApi::class)
 class AndroidScrobbleManager(
-	private val player: Player,
+	private val player: ExoPlayer,
 	scope: CoroutineScope
 ) : Player.Listener {
-
-	private val playerSource = object : ScrobblePlayerSource {
-		override val currentPosition: Long get() = player.currentPosition
-		override val duration: Long get() = player.duration
-	}
-
-	private val scrobbleManager = ScrobbleManager(playerSource, scope)
+	private val scrobbleManager = ScrobbleManager(scope)
+	private var previousMessage: PlayerMessage? = null
 
 	init {
 		player.addListener(this)
 	}
 
 	override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-		scrobbleManager.onMediaChanged(mediaItem?.mediaId)
-	}
+		if (mediaItem == null) return
 
-	override fun onIsPlayingChanged(isPlaying: Boolean) {
-		scrobbleManager.onPlayStateChanged(isPlaying)
+		scrobbleManager.scrobbleNowPlaying(mediaItem.mediaId)
+
+		val minDurationMs = maxOf(
+			player.duration * Settings.shared.scrobblePercentage,
+			Settings.shared.minDurationToScrobble * 1000f,
+		).toLong()
+
+		previousMessage?.cancel()
+		previousMessage = player
+			.createMessage { _, _ -> scrobbleManager.scrobbleSubmission(mediaItem.mediaId) }
+			.setPosition(minDurationMs)
+			.setDeleteAfterDelivery(true)
+			.send()
 	}
 
 	fun release() {
 		player.removeListener(this)
+		previousMessage?.cancel()
 	}
 }
